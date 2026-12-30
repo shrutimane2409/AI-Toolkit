@@ -27,13 +27,17 @@ unit-tested gate that every AI-generated statement must pass before execution; t
 execution layer then adds a second, independent defense (`READ ONLY` transactions) on
 top of it. See `docs/architecture.md` for the full breakdown.
 
+## Safety boundaries
+
+This is a portfolio prototype, not a production-ready SQL security sandbox. The current validator uses regex screening rather than a PostgreSQL parser. The execution layer uses read-only transactions, a statement timeout and a maximum returned-row count, but these controls do not establish tenant isolation or prevent all expensive queries or disclosure of accessible data. Configure a separate least-privilege database role through `Database__ReadOnlyConnectionString`; query execution now fails closed if that setting is missing or uses the memory-store username. Docker Compose provisions a demo-only reader restricted to `customers` and `orders`. Use synthetic data for demos. Authentication, per-user authorisation, parser-level validation and production abuse controls remain follow-up work.
+
 ## Tech stack
 
 | Layer | Technology |
 |---|---|
 | Language / runtime | C# / .NET 8 |
 | API | ASP.NET Core Web API |
-| AI | Ollama (Llama 3.2, local, default) or OpenAI |
+| AI | Ollama (Llama 3.2, local, default), OpenAI, Groq or Gemini |
 | Database | PostgreSQL (Npgsql + Dapper) |
 | Architecture | Clean Architecture (Domain / Application / Infrastructure / Api) |
 | Testing | xUnit, Moq, FluentAssertions |
@@ -69,6 +73,8 @@ docker compose up -d
 # first run: pulls the llama3.2 model into the ollama container, can take a few minutes
 ```
 API available at `http://localhost:8080`, Swagger at `http://localhost:8080/swagger`.
+
+**Existing volumes:** apply the local demo reader before restarting: `docker compose exec -T postgres psql -U querypilot -d querypilot < database/demo-reader.sql`. Never use the demo role password on hosted services.
 
 ### Option B: API on the host, dependencies in Docker
 
@@ -106,16 +112,18 @@ curl -X POST http://localhost:5080/api/query/ask \
 
 ## Tests
 
+[![.NET CI](https://github.com/shrutimane2409/AI-Toolkit/actions/workflows/dotnet.yml/badge.svg)](https://github.com/shrutimane2409/AI-Toolkit/actions/workflows/dotnet.yml)
+
+CI checks the backend against seeded PostgreSQL and builds the React frontend using its locked dependencies.
+
 ```bash
 dotnet test tests/QueryPilot.UnitTests
 docker compose up -d postgres && dotnet test tests/QueryPilot.IntegrationTests
 ```
 
-## Hosting it for free
+## Hosting
 
-See [`docs/hosting.md`](docs/hosting.md) for a step-by-step guide deploying the whole
-stack at $0/month: Neon (Postgres) + Groq (free AI, swapped in for Ollama) + Render (API)
-+ Vercel (frontend).
+See [`docs/hosting.md`](docs/hosting.md) for the deployment guide: Neon, Groq or Gemini, Render and Vercel. Confirm the current provider limits and configure the distinct restricted database role before deployment. The hosted demo uses shared application memory without authentication; use synthetic data only.
 
 ## Roadmap
 

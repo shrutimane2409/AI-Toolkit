@@ -6,22 +6,19 @@ Ollama, OpenAI, **Groq**, and **Gemini** - switching is one config value, no cod
 needed to deploy.
 
 **Groq vs Gemini, both free:** Groq is OpenAI-compatible, very fast (Llama models on custom
-inference hardware), simple key setup. Gemini (Google AI Studio) is also free with generous
-limits and arguably a more recognizable name on a portfolio. Either works fine - pick one,
+inference hardware), simple key setup. Gemini (Google AI Studio) is another hosted option. Check quotas and currently supported models before choosing. Pick one,
 or set both keys and switch `AI__Provider` between them without touching code.
 
 **Stack:**
 
 | Piece | Service | Why |
 |---|---|---|
-| Postgres | [Neon](https://neon.tech) | Free tier, **no expiry** - not Render's free Postgres, which auto-deletes after 30 days + a 14-day grace period. Neon avoids that cliff entirely. |
+| Postgres | [Neon](https://neon.tech) | Managed PostgreSQL; check current free-tier quotas and retention. |
 | AI | [Groq](https://console.groq.com) or [Gemini](https://aistudio.google.com/apikey) | Free API key, no server to run |
 | API | [Render](https://render.com) | Free Web Service, builds straight from your `Dockerfile` |
 | Frontend | [Vercel](https://vercel.com) | Free, ideal for the Vite/React app in `frontend/` |
 
-Total cost: **$0/month**, within each provider's free-tier limits, indefinitely (Neon's free
-tier itself doesn't expire - only compute pauses after inactivity and resumes on the next
-query, similar to Render's own cold-start behavior). Render's Web Service free tier spins the
+The services have offered free tiers, but quotas, model availability, costs and retention policies can change. Check the current provider terms before deploying. Render's Web Service free tier spins the
 API container down after ~15 minutes idle, so the first request after a quiet period takes
 ~30-50s to wake up. That's normal for a free portfolio deployment.
 
@@ -29,18 +26,14 @@ API container down after ~15 minutes idle, so the first request after a quiet pe
 
 ## 1. Database - Neon (free Postgres)
 
-*(Alternative: Render also offers a free Postgres instance in the same dashboard as your
-API, which is convenient - but Render's free Postgres is deleted 30 days after creation
-(14-day grace period if you don't upgrade first). Neon's free tier has no such expiry, only
-auto-suspends compute when idle and resumes on the next query - better fit for something
-you want live indefinitely for a portfolio.)*
+Check your chosen database provider's current retention and quota policies.
 
 1. Sign up at [neon.tech](https://neon.tech), create a project (any region close to you).
 2. Neon gives you a connection string immediately, e.g.:
    `postgresql://querypilot_owner:YOUR_PASSWORD@ep-cool-name-12345.us-east-2.aws.neon.tech/querypilot?sslmode=require`
 3. Convert it to Npgsql's keyword/value format (Neon's URL and Npgsql's format differ):
    ```
-   Host=ep-cool-name-12345.us-east-2.aws.neon.tech;Port=5432;Database=querypilot;Username=querypilot_owner;Password=YOUR_PASSWORD;SSL Mode=Require;Trust Server Certificate=true
+   Host=ep-cool-name-12345.us-east-2.aws.neon.tech;Port=5432;Database=querypilot;Username=querypilot_owner;Password=YOUR_PASSWORD;SSL Mode=VerifyFull
    ```
 4. Apply your schema once, from your machine:
    ```bash
@@ -50,16 +43,22 @@ you want live indefinitely for a portfolio.)*
    (No `psql` locally? Neon's dashboard has a SQL editor - paste the contents of
    `database/schema.sql` there instead.)
 
+### Required before deploying the restricted-reader update
+
+The memory store and generated-query execution must use distinct PostgreSQL logins. Do not copy the local demo role password or grant the reader access to all tables. In the hosted database, have the database administrator create a dedicated login using a deployment-specific secret, grant CONNECT and schema USAGE, and grant SELECT only on the intended synthetic demo tables or views (for this schema, customers and orders). Confirm the role has no write privileges, cannot read database_memory, and has no access inherited through PUBLIC or other roles that defeats these restrictions. See [database setup](database.md).
+
+Set both connection strings in the hosting service's environment, not in Git. Before rolling out, verify the reader is configured and can read the expected demo dataset; the API will reject query execution if the reader is missing or uses the memory-store username. This is not a tenant isolation mechanism. Public memory endpoints are shared and unauthenticated; never store real data or secrets.
+
 ## 2. AI - Groq or Gemini (both free)
 
 **Option A - Groq:**
 1. Sign up at [console.groq.com](https://console.groq.com), go to **API Keys**, create one.
-2. No billing setup required for the free tier.
+2. Check the current provider's quota and billing requirements.
 
 **Option B - Gemini:**
 1. Go to [aistudio.google.com/apikey](https://aistudio.google.com/apikey), sign in with a
    Google account, click **Create API key**.
-2. No billing setup required for the free tier.
+2. Check the current provider's quota and billing requirements.
 
 Pick whichever you prefer - the Render env vars below show both.
 
@@ -76,10 +75,11 @@ Pick whichever you prefer - the Render env vars below show both.
    |---|---|
    | `AI__Provider` | `Groq` (or `Gemini`) |
    | `AI__Groq__ApiKey` | *(your Groq key, if using Groq)* |
-   | `AI__Groq__Model` | `llama-3.1-8b-instant` |
+   | `AI__Groq__Model` | *(currently supported Groq model ID)* |
    | `AI__Gemini__ApiKey` | *(your Gemini key, if using Gemini instead)* |
-   | `AI__Gemini__Model` | `gemini-1.5-flash` |
-   | `Database__ConnectionString` | *(your Neon connection string from step 1)* |
+   | `AI__Gemini__Model` | *(currently supported Gemini model ID)* |
+   | `Database__ConnectionString` | *(separate memory-store connection; secret)* |
+   | `Database__ReadOnlyConnectionString` | *(restricted reader connection; distinct secret, required)* |
    | `Cors__AllowedOrigins__0` | `https://your-frontend.vercel.app` *(add after step 4 deploys)* |
 
    `__` (double underscore) is how .NET config maps environment variables onto the nested
@@ -88,7 +88,7 @@ Pick whichever you prefer - the Render env vars below show both.
 5. Deploy. Render builds the Docker image and starts the container; it reads the `PORT`
    env var Render injects automatically (Program.cs now binds to it dynamically).
 6. Once live, check `https://your-service.onrender.com/health` and
-   `https://your-service.onrender.com/swagger`.
+   the frontend (Swagger availability depends on environment).
 
 ## 4. Frontend - Vercel (free)
 
@@ -107,7 +107,7 @@ Pick whichever you prefer - the Render env vars below show both.
 
 ---
 
-## Verifying end to end
+## Verifying end to end (synthetic data only)
 
 ```bash
 curl https://your-service.onrender.com/health
