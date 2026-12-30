@@ -1,4 +1,8 @@
-# QueryPilot
+# AI Toolkit — QueryPilot hosted variant
+
+This repository is a deployment-oriented variant of [QueryPilot](https://github.com/shrutimane2409/QueryPilot), not a separate independently implemented product. It shares the core SQL generation, validation and database execution code, with additional Groq/Gemini provider integrations and [hosting notes](docs/hosting.md). For the main project and local-first setup, start with [QueryPilot](https://github.com/shrutimane2409/QueryPilot).
+
+The hosted variant is a prototype; do not connect it to sensitive or production data.
 
 **AI-powered natural language → SQL assistant for PostgreSQL, with a safety-validated
 execution pipeline.**
