@@ -123,7 +123,7 @@ docker compose up -d postgres && dotnet test tests/QueryPilot.IntegrationTests
 
 ## Hosting
 
-See [`docs/hosting.md`](docs/hosting.md) for the deployment guide: Neon, Groq or Gemini, Render and Vercel. Confirm the current provider limits and configure the distinct restricted database role before deployment. The hosted demo uses shared application memory without authentication; use synthetic data only.
+See [`docs/hosting.md`](docs/hosting.md) for the deployment guide: Neon, Groq or Gemini, Render and Vercel. Confirm the current provider limits and configure the distinct restricted database role before deployment. The hosted demo uses shared application memory without authentication; use synthetic data only. Outside the Development environment, public memory creation and deletion return HTTP 403, and the UI presents shared memory as read-only. Local Compose binds the API and Ollama ports to loopback; do not expose Development endpoints publicly. This prevents unauthenticated hosted context mutation through these endpoints, not all prompt injection or abuse.
 
 ## Roadmap
 
@@ -132,4 +132,5 @@ See [`docs/hosting.md`](docs/hosting.md) for the deployment guide: Neon, Groq or
 - [ ] Phase 3 - Conversation memory across turns ("show their orders" referring to the
       previous result set)
 - [ ] Phase 4 - Auth, per-user rate limiting, query history
+
 

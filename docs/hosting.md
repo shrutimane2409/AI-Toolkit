@@ -47,7 +47,7 @@ Check your chosen database provider's current retention and quota policies.
 
 The memory store and generated-query execution must use distinct PostgreSQL logins. Do not copy the local demo role password or grant the reader access to all tables. In the hosted database, have the database administrator create a dedicated login using a deployment-specific secret, grant CONNECT and schema USAGE, and grant SELECT only on the intended synthetic demo tables or views (for this schema, customers and orders). Confirm the role has no write privileges, cannot read database_memory, and has no access inherited through PUBLIC or other roles that defeats these restrictions. See [database setup](database.md).
 
-Set both connection strings in the hosting service's environment, not in Git. Before rolling out, verify the reader is configured and can read the expected demo dataset; the API will reject query execution if the reader is missing or uses the memory-store username. This is not a tenant isolation mechanism. Public memory endpoints are shared and unauthenticated; never store real data or secrets.
+Set both connection strings in the hosting service's environment, not in Git. Before rolling out, verify the reader is configured and can read the expected demo dataset; the API will reject query execution if the reader is missing or uses the memory-store username. This is not a tenant isolation mechanism. Public memory endpoints are shared and unauthenticated; never store real data or secrets. Hosted production memory is read-only: POST and DELETE return 403. Keep ASPNETCORE_ENVIRONMENT out of Development on a public host; do not set it to Development to bypass this safeguard.
 
 ## 2. AI - Groq or Gemini (both free)
 
@@ -130,3 +130,4 @@ Then open your Vercel URL and try the same prompt through the UI.
   changes, same as local dev.
 - **docker-compose.yml** is for local development only (it runs Postgres + Ollama + the API
   together on your machine) - it isn't used by the Render/Neon/Groq/Vercel deployment above.
+
